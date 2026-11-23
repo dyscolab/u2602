@@ -13,7 +13,7 @@ library are immediately visible to the others.
 | [poincare/](poincare/) | Declarative ODE systems (`System`, `Variable`, `Parameter`, equations), compilation, simulation, units, reactions, analysis | symbolite |
 | [simbio/](simbio/) | Chemical reaction networks: compartments and volumes, reaction motifs, SBML/MathML I/O | poincare |
 | [jablonski/](jablonski/) | Photophysical state/transition models, spectra, quantum yields, excitation | poincare |
-| [skills/](skills/) | Agent skills for *users* of the libraries (`dyscolab-modeling`); not a Python package | poincare, simbio, jablonski (documents their released APIs) |
+| [skills/](skills/) | Separate distribution of the `dyscolab-modeling` agent skill, generated from the libraries; not a Python package | poincare, simbio, jablonski (built from their released versions) |
 
 Dependency direction: `symbolite → poincare → {simbio, jablonski}`. simbio and
 jablonski do not depend on each other.
@@ -74,10 +74,18 @@ nothing about this workspace. Inside this workspace, apply them like this:
   - symbolite → `pixi run test-symbolite`, `test-poincare`, `test-simbio`, `test-jablonski`
   - poincare → `pixi run test-poincare`, `test-simbio`, `test-jablonski`
   - simbio or jablonski → their own task only
-- **Skills:** when a *public* API of poincare, simbio or jablonski changes, update the
-  skill on the `dev` branch of `skills/` and run `pixi run test-skills` (examples against
-  the development sources). `skills/main` documents the released versions only and changes
-  at skill releases (see [skills/AGENTS.md](skills/AGENTS.md)).
+- **Skill:** the `dyscolab-modeling` agent skill is bundled with the libraries. Each one
+  keeps its part in `<lib>/skill/share/agent-skills/dyscolab-modeling/`, and poincare
+  owns `SKILL.md` and the installer `poincare.skill` (see the "Agent skill" section of
+  [poincare/AGENTS.md](poincare/AGENTS.md)). When a *public* API changes, update that
+  library's part in the same change; its examples run in the library's own tests. Then
+  run `pixi run test-skills`, which builds the full skill from the development sources
+  into `skills/.build/` and checks it. Don't edit `skills/skills/` by hand: it is
+  generated from the released libraries (see [skills/AGENTS.md](skills/AGENTS.md)).
+- **Skill data in this workspace:** pixi-build installs each library's skill files into
+  `.pixi/envs/default/share/agent-skills/` when it builds the package, so that copy can
+  be older than the sources. `poincare.skill` reads the sources directly for editable
+  installs.
 - Downstream packages import many "private" upstream modules
   (`symbolite.core.*`, `symbolite.impl._lang_value_utils`, `poincare._node`,
   `poincare.reactions.reactions`). Grep the downstream `src/` directories
