@@ -12,6 +12,7 @@ symbolite = { path = "symbolite" }
 poincare = { path = "poincare" }
 simbio = { path = "simbio" }
 jablonski = { path = "jablonski" }
+scipy-events = { path = "scipy_events" }
 marimo = "*"
 
 [pypi-dependencies]
@@ -27,6 +28,10 @@ ipywidgets = "*"
 ipykernel = "*"
 sympy = "*"
 nbformat = ">=5.11.1,<6"
+tqdm = "*"
+
+[feature.test.pypi-dependencies]
+pytest-readme = "*"
 
 [feature.test.target.unix.dependencies]
 jax = "*"
@@ -42,5 +47,6 @@ test-symbolite = { cmd = "pytest --doctest-modules", cwd = "symbolite" }
 test-poincare = { cmd = "pytest --doctest-modules", cwd = "poincare" }
 test-simbio = { cmd = "pytest --doctest-modules", cwd = "simbio" }
 test-jablonski = { cmd = "pytest --doctest-modules", cwd = "jablonski" }
+test-scipy-events = { cmd = "pytest --doctest-modules", cwd = "scipy_events" }
 # Builds the skill from the development sources into skills/.build and tests it.
 test-skills = { cmd = "python scripts/build_skill.py --out .build/skills/dyscolab-modeling && pytest tests", cwd = "skills", env = { DYSCOLAB_SKILLS_DIR = ".build/skills" } }

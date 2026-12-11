@@ -13,3 +13,6 @@
 [submodule "skills"]
 	path = skills
 	url = https://github.com/dyscolab/skills
+[submodule "scipy_events"]
+	path = scipy_events
+	url = https://github.com/dyscolab/scipy-events
