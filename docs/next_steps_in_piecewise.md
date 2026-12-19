@@ -6,9 +6,9 @@ open questions from the proposal
 improvements noticed while implementing it.
 
 The implementation is on `main` in `symbolite`, `scipy_events`, `poincare` and `simbio`.
-Last updated on 2026-12-18 (poincare `a3c6ad5` plus uncommitted work on fixed times,
-scipy_events `096dd44`, not pushed yet). Only "Improvements noticed while implementing" was checked again
-against these versions.
+Last updated on 2026-12-19 (poincare `768ab5d`, scipy_events `096dd44`), only for
+`with_events` and constants. "Improvements noticed while implementing" was last checked
+in full on 2026-12-18.
 
 ## Bugs to fix
 
@@ -39,17 +39,16 @@ against these versions.
 5. **`terminal=n`.** Stopping after the n-th firing raises `NotImplementedError`.
    scipy supports it for plain events. For change events, scipy_events would need a counter
    per `ChangeWhen`.
-6. **Changeable events / `with_events`.** Events are static: they are compiled into the
-   simulator. A `Simulator.with_events(...)`, or enabling and disabling events without
-   recompiling, was left out.
+6. **Changeable events.** Mostly done: `Simulator.with_events(...)` adds events to a
+   compiled simulator and reuses its equations. Events that need other equations raise
+   `ValueError` unless `recompile=True` (see the docstring). Still missing:
+   - removing, replacing or disabling an event declared in the `System`. Only those added
+     with `with_events` can be replaced or dropped (`append=False`).
+   - listing the added events in `model_report`
+   - `RebopSimulator.with_events`, which depends on point 2
 
 ## Improvements noticed while implementing
 
-- **A constant without a value cannot always be set with `with_values`.** The missing value
-  is now reported as "Missing initial value". But with `b = 3 * a`, both constants, `a`
-  without a value and `b` used in a piecewise default, `with_values({a: 2})` raises
-  `TypeError: unsupported operand type(s) for *: 'int' and 'NoneType'`. Seen in
-  CellML-converted BioModels.
 - **`==` inside a combined trigger** is rejected (`and(t > t0, flag == 1)` in 6
   BioModels). g for `a == b` is never positive, so it cannot be combined with min/max.
   A flag that only events change could be handled as a guard evaluated at the crossing of
@@ -258,6 +257,10 @@ have every change that sets `p1` also recompute `p2`. A value set with `with_val
 should then cut `p2` off from `p1`, so the change must stop recomputing it. That needs a
 hidden switch parameter, like the `_sel_P` selectors already used for parameters that
 events change: `p2 = piecewise((_p2_value, _sel_p2 > 0.5), 2 * p1)`.
+
+`with_events` already does the first part, for added events: `p2` stays in `p`, and is
+calculated again after all simultaneous changes (`_added_events._update_derived_first`).
+Setting `p2` with `with_values` still raises there, as for declared events.
 
 **Defined as a piecewise or any expression of time or state.** The same selector works
 for every dynamic parameter: compile `P` as `piecewise((_P_value, _sel_P > 0.5), expr)`,
