@@ -8,7 +8,8 @@ improvements noticed while implementing it.
 The implementation is on `main` in `symbolite`, `scipy_events`, `poincare` and `simbio`.
 Last updated on 2026-12-19 (poincare `768ab5d`, scipy_events `096dd44`), only for
 `with_events` and constants. "Improvements noticed while implementing" was last checked
-in full on 2026-12-18.
+in full on 2026-12-18. The bug of events at the threshold at the start was added on
+2026-12-21.
 
 ## Bugs to fix
 
@@ -16,6 +17,9 @@ in full on 2026-12-18.
   `EventLoopError` after 100, and the same model in 1 s works. This matters for
   femtosecond photophysics. There are two causes, the tolerance for "the same time" and
   scipy's root search, and they must be fixed together. See "Events at very short times".
+- **An event whose threshold is the initial value never fires.** `Event(t > 0, ...)` with
+  t0 = 0, or `x > 0` with x starting at 0 and growing, is skipped silently. `t > 1e-9`
+  fires. See "Events at the threshold at the start".
 
 ## Open questions from the proposal
 
@@ -100,6 +104,54 @@ in full on 2026-12-18.
   should name the component (`a`), as it already does for variables (`change y to different
   values`). For state triggers the time is also shown as `t=np.float64(...)`, which should
   be a plain number.
+
+## Events at the threshold at the start
+
+Found on 2026-12-21 by comparing BioModels with libRoadRunner. BIOMD0000000736 has an event
+on `time > 0`, which is false at t = 0 and true right after, so it should fire at t = 0. In
+poincare it never fires, and the model stays at its initial steady state.
+
+**Causes:** the trigger becomes g = t - 0, which is exactly 0 at the start. Two places take
+that as already crossed:
+
+1. **`scipy_events._core._StartAwareEvent._evaluate`** reports g = 0 at the start of a stretch
+   as a tiny number on the side the event crosses to. That is needed after a change, so the
+   event does not fire again, but it is wrong at the initial time.
+2. **`poincare.solvers._fixed_stops`**, for triggers on time only, takes only roots with
+   `t_start < root`.
+
+Besides, `types._normalize_trigger` gives the same g for `>` and `>=`, and only they tell what
+should happen:
+
+| Trigger, with t0 = 0 | At t0 | Should fire |
+| --- | --- | --- |
+| `t > 0` | false, then true | yes, at t0 |
+| `t >= 0` | true | no, as today (being true at the start is not a crossing) |
+
+**Proposal:**
+
+1. poincare keeps the original condition of the trigger. If g is exactly 0 at the initial
+   time and the condition is false there, the event starts on the side it has not crossed to.
+   Evaluating the condition, instead of storing `>` or `>=`, also covers combinations such as
+   `(t > 0) & (x < 2)`.
+2. `scipy_events` takes the starting side of each event, and uses it only in the first
+   stretch. Restarts after a change stay as they are. `zero_side` cannot be reused, because it
+   also applies to the restarts.
+3. `_fixed_stops` accepts a root at `t_start` in the same case.
+
+Triggers given as an expression with a `direction` have no condition to evaluate. They can
+keep the current behaviour.
+
+**Tried:** a prototype that patched `scipy_events` in memory, treated every trigger as strict
+and skipped `_fixed_stops`. `t > 0` and `x > 0` fired at t = 0, events that move away from the
+threshold did not, and BIOMD0000000736 matched libRoadRunner within 2e-8. Not tried: `>=`,
+combined conditions, the solvers other than the default, and the test suites.
+
+**Side effect:** a ball at rest on the floor (h = 0, v = 0) with the event `h < 0` would bounce
+at t = 0 instead of falling through. That is right, but it may then raise `EventLoopError`.
+
+**Tests to add with the fix:** `>` and `>=` on time and on a state, moving towards and away from
+the threshold, a combined condition, and all solvers, with and without `save_at`.
 
 ## Events at very short times
 
